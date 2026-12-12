@@ -3,10 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSupabaseConfig } from "./config";
 
-/**
- * Membuat Supabase client untuk Server Components / Server Actions
- * menggunakan cookie store bawaan Next.js (`next/headers`).
- */
+
 export async function createSupabaseServerClient() {
   const { url, anonKey } = getSupabaseConfig();
   const cookieStore = await cookies();
@@ -29,11 +26,7 @@ export async function createSupabaseServerClient() {
   });
 }
 
-/**
- * Membuat Supabase client khusus Route Handler berbasis `next/server` (`NextRequest` & `NextResponse`).
- * Seluruh perubahan cookie sesi (login, register, logout, OAuth) dikumpulkan dan
- * otomatis diterapkan ke `NextResponse` yang dikembalikan.
- */
+
 export function createSupabaseRouteClient(request) {
   const { url, anonKey } = getSupabaseConfig();
   const pendingCookies = [];

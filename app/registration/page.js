@@ -33,8 +33,7 @@ const SLIDES = [
 const INITIAL_FORM = {
   email: "",
   password: "",
-  firstName: "",
-  lastName: "",
+  fullName: "",
   username: "",
   agreed: false,
 };
@@ -77,12 +76,8 @@ export default function RegistrationPage() {
       nextErrors.password = "Password minimal 8 karakter.";
     }
 
-    if (!form.firstName.trim()) {
-      nextErrors.firstName = "Nama depan wajib diisi.";
-    }
-
-    if (!form.lastName.trim()) {
-      nextErrors.lastName = "Nama belakang wajib diisi.";
+    if (!form.fullName.trim()) {
+      nextErrors.fullName = "Nama lengkap wajib diisi.";
     }
 
     if (!form.username.trim()) {
@@ -116,8 +111,7 @@ export default function RegistrationPage() {
         body: JSON.stringify({
           email: form.email.trim(),
           password: form.password,
-          firstName: form.firstName.trim(),
-          lastName: form.lastName.trim(),
+          fullName: form.fullName.trim(),
           username: form.username.trim(),
           agreed: form.agreed,
         }),
@@ -393,67 +387,33 @@ export default function RegistrationPage() {
                     )}
                   </div>
 
-                  {/* Nama depan & Nama belakang */}
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="reg-first-name" className="sr-only">
-                        Nama depan
-                      </label>
-                      <input
-                        id="reg-first-name"
-                        name="firstName"
-                        type="text"
-                        autoComplete="given-name"
-                        placeholder="Nama depan"
-                        value={form.firstName}
-                        onChange={(e) =>
-                          updateField("firstName", e.target.value)
-                        }
-                        aria-invalid={Boolean(errors.firstName)}
-                        aria-describedby={
-                          errors.firstName ? "reg-first-name-error" : undefined
-                        }
-                        className={getInputClass(errors.firstName)}
-                      />
-                      {errors.firstName && (
-                        <p
-                          id="reg-first-name-error"
-                          className="mt-1.5 text-xs text-[#DC2626]"
-                        >
-                          {errors.firstName}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label htmlFor="reg-last-name" className="sr-only">
-                        Nama belakang
-                      </label>
-                      <input
-                        id="reg-last-name"
-                        name="lastName"
-                        type="text"
-                        autoComplete="family-name"
-                        placeholder="Nama belakang"
-                        value={form.lastName}
-                        onChange={(e) =>
-                          updateField("lastName", e.target.value)
-                        }
-                        aria-invalid={Boolean(errors.lastName)}
-                        aria-describedby={
-                          errors.lastName ? "reg-last-name-error" : undefined
-                        }
-                        className={getInputClass(errors.lastName)}
-                      />
-                      {errors.lastName && (
-                        <p
-                          id="reg-last-name-error"
-                          className="mt-1.5 text-xs text-[#DC2626]"
-                        >
-                          {errors.lastName}
-                        </p>
-                      )}
-                    </div>
+                  {/* Nama lengkap */}
+                  <div>
+                    <label htmlFor="reg-full-name" className="sr-only">
+                      Nama lengkap
+                    </label>
+                    <input
+                      id="reg-full-name"
+                      name="fullName"
+                      type="text"
+                      autoComplete="name"
+                      placeholder="Nama lengkap"
+                      value={form.fullName}
+                      onChange={(e) => updateField("fullName", e.target.value)}
+                      aria-invalid={Boolean(errors.fullName)}
+                      aria-describedby={
+                        errors.fullName ? "reg-full-name-error" : undefined
+                      }
+                      className={getInputClass(errors.fullName)}
+                    />
+                    {errors.fullName && (
+                      <p
+                        id="reg-full-name-error"
+                        className="mt-1.5 text-xs text-[#DC2626]"
+                      >
+                        {errors.fullName}
+                      </p>
+                    )}
                   </div>
 
                   {/* Username */}

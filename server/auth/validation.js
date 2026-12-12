@@ -31,10 +31,14 @@ export function validateLoginPayload(payload) {
 export function validateRegisterPayload(payload) {
   const email = typeof payload?.email === "string" ? payload.email.trim() : "";
   const password = typeof payload?.password === "string" ? payload.password : "";
-  const firstName =
+  const rawFullName =
+    typeof payload?.fullName === "string" ? payload.fullName.trim() : "";
+  const fallbackFirstName =
     typeof payload?.firstName === "string" ? payload.firstName.trim() : "";
-  const lastName =
+  const fallbackLastName =
     typeof payload?.lastName === "string" ? payload.lastName.trim() : "";
+  const fullName =
+    rawFullName || `${fallbackFirstName} ${fallbackLastName}`.trim();
   const username =
     typeof payload?.username === "string" ? payload.username.trim() : "";
   const agreed = Boolean(payload?.agreed);
@@ -53,12 +57,8 @@ export function validateRegisterPayload(payload) {
     fieldErrors.password = "Password minimal 8 karakter.";
   }
 
-  if (!firstName) {
-    fieldErrors.firstName = "Nama depan wajib diisi.";
-  }
-
-  if (!lastName) {
-    fieldErrors.lastName = "Nama belakang wajib diisi.";
+  if (!fullName) {
+    fieldErrors.fullName = "Nama lengkap wajib diisi.";
   }
 
   if (!username) {
@@ -74,6 +74,10 @@ export function validateRegisterPayload(payload) {
       "Kamu harus menyetujui syarat dan ketentuan yang berlaku.";
   }
 
+  const nameParts = fullName ? fullName.split(/\s+/) : [];
+  const firstName = nameParts[0] || "";
+  const lastName = nameParts.slice(1).join(" ");
+
   return {
     valid: Object.keys(fieldErrors).length === 0,
     data: {
@@ -81,7 +85,7 @@ export function validateRegisterPayload(payload) {
       password,
       firstName,
       lastName,
-      fullName: `${firstName} ${lastName}`.trim(),
+      fullName,
       username,
       agreed,
     },
