@@ -1,7 +1,9 @@
 "use client";
+import { setCachedUser } from "@/lib/auth-cache";
 import { FcGoogle } from "react-icons/fc";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const SLIDES = [
@@ -38,16 +40,19 @@ const INITIAL_FORM = {
 };
 
 export default function RegistrationPage() {
+  const router = useRouter();
   const [activeSlide, setActiveSlide] = useState(0);
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
-  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [serverError, setServerError] = useState("");
   const [legalDialog, setLegalDialog] = useState(null); // "syarat" | "ketentuan" | null
-  const [registeredUser, setRegisteredUser] = useState(null);
 
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    if (serverError) setServerError("");
     if (errors[field]) {
       setErrors((prev) => {
         const next = { ...prev };
@@ -97,32 +102,82 @@ export default function RegistrationPage() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate() || isSubmitting) return;
 
-    setRegisteredUser({
-      method: "email",
-      fullName: `${form.firstName.trim()} ${form.lastName.trim()}`,
-      email: form.email.trim(),
-      username: form.username.trim(),
-    });
+    setIsSubmitting(true);
+    setServerError("");
+
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: form.email.trim(),
+          password: form.password,
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          username: form.username.trim(),
+          agreed: form.agreed,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (data.fieldErrors) {
+          setErrors((prev) => ({ ...prev, ...data.fieldErrors }));
+        }
+        setServerError(
+          data.message || "Pendaftaran gagal. Silakan periksa data kamu."
+        );
+        return;
+      }
+
+      if (data.user && !data.requiresEmailConfirmation) {
+        setCachedUser(data.user);
+      }
+
+      if (data.requiresEmailConfirmation) {
+        router.replace("/login");
+      } else {
+        router.replace("/");
+      }
+      router.refresh();
+    } catch {
+      setServerError("Tidak dapat terhubung ke server. Silakan coba lagi.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // const handleGoogleAccountSelect = (account) => {
-  //   setIsGoogleModalOpen(false);
-  //   setRegisteredUser({
-  //     method: "google",
-  //     fullName: account.name,
-  //     email: account.email,
-  //   });
-  // };
+  const handleGoogleSignIn = async () => {
+    if (isGoogleLoading || isSubmitting) return;
+    setIsGoogleLoading(true);
+    setServerError("");
 
-  const handleReset = () => {
-    setRegisteredUser(null);
-    setForm(INITIAL_FORM);
-    setErrors({});
-    setShowPassword(false);
+    try {
+      const response = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ next: "/" }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.url) {
+        setServerError(
+          data.message || "Gagal memulai autentikasi dengan Google."
+        );
+        return;
+      }
+
+      window.location.assign(data.url);
+    } catch {
+      setServerError("Tidak dapat terhubung ke server. Silakan coba lagi.");
+    } finally {
+      setIsGoogleLoading(false);
+    }
   };
 
   const inputBaseClass =
@@ -214,79 +269,20 @@ export default function RegistrationPage() {
           className="flex flex-col justify-center py-4 sm:py-6 lg:px-6"
         >
           <div className="mx-auto w-full max-w-[355px] xl:max-w-[380px]">
-            {registeredUser ? (
-              <div className="rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-6 sm:p-8 text-center">
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
-                  <svg
-                    className="h-6 w-6"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M4.5 12.75l6 6 9-13.5"
-                    />
-                  </svg>
-                </div>
-                <h1 className="text-2xl font-bold text-[#111827]">
-                  Pendaftaran Berhasil!
-                </h1>
-                <p className="mt-2 text-sm text-[#4B5563]">
-                  {registeredUser.method === "google"
-                    ? "Akun Google kamu berhasil terhubung."
-                    : "Akun barumu sudah siap digunakan."}
-                </p>
-
-                <dl className="mt-5 space-y-2 rounded-xl border border-[#E5E7EB] bg-white p-4 text-left text-sm">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-[#6B7280]">Nama</dt>
-                    <dd className="font-medium text-[#111827]">
-                      {registeredUser.fullName}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-[#6B7280]">E-mail</dt>
-                    <dd className="font-medium text-[#111827] truncate">
-                      {registeredUser.email}
-                    </dd>
-                  </div>
-                  {registeredUser.username && (
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-[#6B7280]">Username</dt>
-                      <dd className="font-medium text-[#111827]">
-                        @{registeredUser.username}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-
-                <div className="mt-6 flex flex-col gap-2.5">
-                  <Link
-                    href="/login"
-                    className="w-full rounded-[14px] bg-[#63C2F6] px-5 py-3 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#4BB5F0]"
-                  >
-                    Masuk ke Akun
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="w-full rounded-[14px] border border-[#D1D5DB] bg-white px-5 py-2.5 text-sm font-medium text-[#374151] transition-colors hover:bg-[#F3F4F6]"
-                  >
-                    Daftar Akun Lain
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <h1 className="mb-7 text-center text-[32px] sm:text-[64px] font-bold tracking-[-0.02em] text-[#111827]">
-                  Join Us!
-                </h1>
+            <h1 className="mb-7 text-center text-[32px] sm:text-[64px] font-bold tracking-[-0.02em] text-[#111827]">
+              Join Us!
+            </h1>
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                  {serverError && (
+                    <div
+                      role="alert"
+                      className="rounded-[12px] border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-xs text-[#B91C1C]"
+                    >
+                      {serverError}
+                    </div>
+                  )}
+
                   {/* E-mail */}
                   <div>
                     <label htmlFor="reg-email" className="sr-only">
@@ -542,9 +538,10 @@ export default function RegistrationPage() {
                   {/* Primary Submit CTA */}
                   <button
                     type="submit"
-                    className="w-full rounded-[12px] bg-[#63C2F6] px-6 py-3 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#4BB5F0] active:bg-[#38A7E5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D96F3] focus-visible:ring-offset-2 cursor-pointer"
+                    disabled={isSubmitting || isGoogleLoading}
+                    className="w-full rounded-[12px] bg-[#63C2F6] px-6 py-3 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#4BB5F0] active:bg-[#38A7E5] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D96F3] focus-visible:ring-offset-2 cursor-pointer"
                   >
-                    Lanjutkan
+                    {isSubmitting ? "Memproses..." : "Lanjutkan"}
                   </button>
                 </form>
 
@@ -567,14 +564,17 @@ export default function RegistrationPage() {
                 {/* Google Sign-In button */}
                 <button
                   type="button"
-                  onClick={() => setIsGoogleModalOpen(true)}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-[12px] border border-[#374151]/80 bg-white px-6 py-2.5 text-[13px] font-bold text-[#111827] transition-colors hover:bg-[#F9FAFB] active:bg-[#F3F4F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D96F3] focus-visible:ring-offset-2 cursor-pointer"
-                ><FcGoogle className="h-7 w-7"/>
-
-                  <span>Masuk dengan Google</span>
+                  onClick={handleGoogleSignIn}
+                  disabled={isGoogleLoading || isSubmitting}
+                  className="flex w-full items-center justify-center gap-2.5 rounded-[12px] border border-[#374151]/80 bg-white px-6 py-2.5 text-[13px] font-bold text-[#111827] transition-colors hover:bg-[#F9FAFB] active:bg-[#F3F4F6] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D96F3] focus-visible:ring-offset-2 cursor-pointer"
+                >
+                  <FcGoogle className="h-7 w-7" />
+                  <span>
+                    {isGoogleLoading
+                      ? "Mengalihkan ke Google..."
+                      : "Masuk dengan Google"}
+                  </span>
                 </button>
-              </>
-            )}
           </div>
         </section>
       </div>
