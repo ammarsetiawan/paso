@@ -1,7 +1,8 @@
 "use client";
-
+import { clearCachedUser } from "@/lib/auth-cache";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 const HERO_SLIDES = [
@@ -181,6 +182,7 @@ function BrandLogo() {
 }
 
 export default function HomeClient() {
+  const router = useRouter();
   const [activeNav, setActiveNav] = useState("info"); // "info" | "request" | "bookmark"
   const [activeSlide, setActiveSlide] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
@@ -190,6 +192,7 @@ export default function HomeClient() {
   const [deadlineFilter, setDeadlineFilter] = useState("");
   const [bookmarkedIds, setBookmarkedIds] = useState([]);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [selectedCompetition, setSelectedCompetition] = useState(null);
   const [infoModalKey, setInfoModalKey] = useState(null);
@@ -213,6 +216,20 @@ export default function HomeClient() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      clearCachedUser();
+      setIsProfileOpen(false);
+      setIsLoggingOut(false);
+      router.replace("/login");
+      router.refresh();
+    }
+  };
 
   const uniqueCategories = useMemo(
     () => [...new Set(COMPETITIONS.map((item) => item.category))],
@@ -453,6 +470,15 @@ export default function HomeClient() {
                 >
                   Daftar Akun Baru
                 </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isLoggingOut}
+                  onClick={handleLogout}
+                  className="text-red-500 flex w-full font-bold items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-[#334155] hover:bg-[#F1F5F9] disabled:opacity-60"
+                >
+                  <span>{isLoggingOut ? "Keluar..." : "logout"}</span>
+                </button>
               </div>
             )}
           </div>
